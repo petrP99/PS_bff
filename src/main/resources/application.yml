@@ -1,0 +1,47 @@
+server:
+  port: 9090
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: bff
+
+  cloud:
+    gateway:
+      default-filters:
+        - TokenRelay
+      routes:
+        - id: backend-api
+          uri: http://localhost:8080
+          predicates:
+            - Path=/api/v1/**
+          filters:
+            - TokenRelay
+
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            provider: keycloak
+            client-id: psproject-frontend
+            client-secret: ''
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope:
+              - openid
+              - profile
+              - email
+        provider:
+          keycloak:
+            issuer-uri: http://localhost:8081/realms/psproject
+            authorization-uri: http://localhost:8081/realms/psproject/protocol/openid-connect/auth
+            token-uri: http://localhost:8081/realms/psproject/protocol/openid-connect/token
+            user-info-uri: http://localhost:8081/realms/psproject/protocol/openid-connect/userinfo
+            jwk-set-uri: http://localhost:8081/realms/psproject/protocol/openid-connect/certs
+            user-name-attribute: preferred_username
+
+logging:
+  level:
+    org.springframework.security: DEBUG
+    org.springframework.cloud.gateway: DEBUG
