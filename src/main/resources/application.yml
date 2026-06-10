@@ -44,4 +44,5 @@ spring:
 logging:
   level:
     org.springframework.security: DEBUG
-    org.springframework.cloud.gateway: DEBUG
+    org.springframework.web.server.adapter.HttpWebHandlerAdapter: TRACE
+    org.springframework.cloud.gateway: TRACE

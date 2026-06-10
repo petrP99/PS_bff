@@ -6,12 +6,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
 import org.springframework.security.web.server.authentication.logout.RedirectServerLogoutSuccessHandler;
 import org.springframework.security.web.server.authentication.logout.ServerLogoutSuccessHandler;
+import org.springframework.security.web.server.context.WebSessionServerSecurityContextRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
 import org.springframework.web.server.session.CookieWebSessionIdResolver;
 import org.springframework.web.server.session.WebSessionIdResolver;
 import reactor.core.publisher.Mono;
@@ -32,12 +37,16 @@ public class SecurityConfig {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
-                .securityContextRepository(new org.springframework.security.web.server.context.WebSessionServerSecurityContextRepository())
+//                .csrf(csrf -> csrf
+//                        .csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse())
+//                        .csrfTokenRequestHandler(new XorServerCsrfTokenRequestAttributeHandler()))
+//                .addFilterAfter(new CsrfCookieWebFilter(), SecurityWebFiltersOrder.CSRF)
+                .securityContextRepository(new WebSessionServerSecurityContextRepository())
                 .exceptionHandling(exceptionHandling -> exceptionHandling
                         .authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED))
                 )
                 .authorizeExchange(exchanges -> exchanges
-                        .pathMatchers("/login/**", "/oauth2/**","/logout", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
+                        .pathMatchers("/login/**", "/oauth2/**", "/logout", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
                         .anyExchange().authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .authenticationSuccessHandler(customAuthenticationSuccessHandler()))
@@ -98,10 +107,21 @@ public class SecurityConfig {
         resolver.setCookieName("JSESSIONID");
         resolver.addCookieInitializer((cookie) -> {
             cookie.httpOnly(true);
-            cookie.secure(false);
-            cookie.sameSite("Lax");
+            cookie.secure(true);
+            cookie.sameSite("None");
             cookie.path("/");
         });
         return resolver;
     }
+
+    private static class CsrfCookieWebFilter implements WebFilter {
+        @Override
+        public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+            return exchange.<Mono<CsrfToken>>getAttribute(CsrfToken.class.getName())
+                    .doOnNext(token -> {
+                    })
+                    .then(chain.filter(exchange));
+        }
+    }
+
 }
