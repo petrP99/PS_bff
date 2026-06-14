@@ -6,6 +6,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.server.DefaultServerOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
@@ -31,9 +35,15 @@ public class SecurityConfig {
 
     private static final String KEYCLOAK_LOGOUT_URL = "http://localhost:8081/realms/psproject/protocol/openid-connect/logout";
     private static final String FRONT_URL = "http://localhost:5173";
+    private static final String REGISTER_ACTION = "register";
+    private static final String AUTO_REGISTER_PARAMETERS =
+            "prompt=login&payflow_action=register";
 
     @Bean
-    public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+    public SecurityWebFilterChain securityWebFilterChain(
+            ServerHttpSecurity http,
+            ReactiveClientRegistrationRepository clientRegistrationRepository
+    ) {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
@@ -49,11 +59,58 @@ public class SecurityConfig {
                         .pathMatchers("/login/**", "/oauth2/**", "/logout", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
                         .anyExchange().authenticated())
                 .oauth2Login(oauth2 -> oauth2
+                        .authorizationRequestResolver(
+                                authorizationRequestResolver(clientRegistrationRepository))
                         .authenticationSuccessHandler(customAuthenticationSuccessHandler()))
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessHandler(keycloakLogoutSuccessHandler()));
         return http.build();
+    }
+
+    private ServerOAuth2AuthorizationRequestResolver authorizationRequestResolver(
+            ReactiveClientRegistrationRepository clientRegistrationRepository
+    ) {
+        DefaultServerOAuth2AuthorizationRequestResolver delegate =
+                new DefaultServerOAuth2AuthorizationRequestResolver(clientRegistrationRepository);
+
+        return new ServerOAuth2AuthorizationRequestResolver() {
+            @Override
+            public Mono<OAuth2AuthorizationRequest> resolve(ServerWebExchange exchange) {
+                return addKeycloakAction(exchange, delegate.resolve(exchange));
+            }
+
+            @Override
+            public Mono<OAuth2AuthorizationRequest> resolve(
+                    ServerWebExchange exchange,
+                    String clientRegistrationId
+            ) {
+                return addKeycloakAction(
+                        exchange,
+                        delegate.resolve(exchange, clientRegistrationId)
+                );
+            }
+        };
+    }
+
+    private Mono<OAuth2AuthorizationRequest> addKeycloakAction(
+            ServerWebExchange exchange,
+            Mono<OAuth2AuthorizationRequest> authorizationRequest
+    ) {
+        String action = exchange.getRequest().getQueryParams().getFirst("action");
+        if (!REGISTER_ACTION.equals(action)) {
+            return authorizationRequest;
+        }
+
+        return authorizationRequest.map(request -> {
+            String authorizationRequestUri = request.getAuthorizationRequestUri();
+            String separator = authorizationRequestUri.contains("?") ? "&" : "?";
+
+            return OAuth2AuthorizationRequest.from(request)
+                    .authorizationRequestUri(
+                            authorizationRequestUri + separator + AUTO_REGISTER_PARAMETERS)
+                    .build();
+        });
     }
 
     @Bean
@@ -82,7 +139,7 @@ public class SecurityConfig {
         RedirectServerLogoutSuccessHandler handler = new RedirectServerLogoutSuccessHandler();
         handler.setLogoutSuccessUrl(URI.create(
                 KEYCLOAK_LOGOUT_URL +
-                        "?post_logout_redirect_uri=" + FRONT_URL +
+                        "?post_logout_redirect_uri=" + FRONT_URL + "/home" +
                         "&client_id=psproject-frontend"
         ));
         return handler;
