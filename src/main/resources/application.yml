@@ -1,5 +1,5 @@
 server:
-  port: 9090
+  port: 9091
   forward-headers-strategy: framework
 
 spring:
@@ -11,6 +11,18 @@ spring:
       default-filters:
         - TokenRelay
       routes:
+        - id: transfer-api
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/v1/transfers/**
+          filters:
+            - TokenRelay
+        - id: account-transfer-api
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/v1/account-transfers,/api/v1/account-transfers/**
+          filters:
+            - TokenRelay
         - id: backend-api
           uri: http://localhost:8080
           predicates:
