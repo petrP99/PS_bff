@@ -2,6 +2,7 @@ package com.pers.bff.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
@@ -33,11 +34,21 @@ import java.util.List;
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
-    private static final String KEYCLOAK_LOGOUT_URL = "http://localhost:8081/realms/psproject/protocol/openid-connect/logout";
-    private static final String FRONT_URL = "http://localhost:5173";
     private static final String REGISTER_ACTION = "register";
     private static final String AUTO_REGISTER_PARAMETERS =
             "prompt=login&payflow_action=register";
+
+    @Value("${app.front-url:http://localhost:5173}")
+    private String frontUrl;
+
+    @Value("${app.keycloak-logout-url:http://localhost:8081/realms/psproject/protocol/openid-connect/logout}")
+    private String keycloakLogoutUrl;
+
+    @Value("${app.session-cookie-secure:true}")
+    private boolean sessionCookieSecure;
+
+    @Value("${app.session-cookie-same-site:None}")
+    private String sessionCookieSameSite;
 
     @Bean
     public SecurityWebFilterChain securityWebFilterChain(
@@ -56,6 +67,7 @@ public class SecurityConfig {
                         .authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED))
                 )
                 .authorizeExchange(exchanges -> exchanges
+                        .pathMatchers("/actuator/health", "/actuator/prometheus").permitAll()
                         .pathMatchers("/login/**", "/oauth2/**", "/logout", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
                         .anyExchange().authenticated())
                 .oauth2Login(oauth2 -> oauth2
@@ -118,12 +130,12 @@ public class SecurityConfig {
         return (webFilterExchange, authentication) -> {
             Collection<? extends GrantedAuthority> authorities = authentication.getAuthorities();
 
-            String redirectUrl = FRONT_URL;
+            String redirectUrl = frontUrl;
 
             for (GrantedAuthority authority : authorities) {
                 String role = authority.getAuthority();
                 if ("ROLE_ADMIN".equals(role) || "ROLE_SUPER_ADMIN".equals(role)) {
-                    redirectUrl = FRONT_URL + "/admin";
+                    redirectUrl = frontUrl + "/admin";
                     break;
                 }
             }
@@ -138,8 +150,8 @@ public class SecurityConfig {
     public ServerLogoutSuccessHandler keycloakLogoutSuccessHandler() {
         RedirectServerLogoutSuccessHandler handler = new RedirectServerLogoutSuccessHandler();
         handler.setLogoutSuccessUrl(URI.create(
-                KEYCLOAK_LOGOUT_URL +
-                        "?post_logout_redirect_uri=" + FRONT_URL + "/home" +
+                        keycloakLogoutUrl +
+                        "?post_logout_redirect_uri=" + frontUrl + "/home" +
                         "&client_id=psproject-frontend"
         ));
         return handler;
@@ -148,7 +160,7 @@ public class SecurityConfig {
     @Bean
     public UrlBasedCorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(FRONT_URL));
+        config.setAllowedOrigins(List.of(frontUrl));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
@@ -164,8 +176,8 @@ public class SecurityConfig {
         resolver.setCookieName("JSESSIONID");
         resolver.addCookieInitializer((cookie) -> {
             cookie.httpOnly(true);
-            cookie.secure(true);
-            cookie.sameSite("None");
+            cookie.secure(sessionCookieSecure);
+            cookie.sameSite(sessionCookieSameSite);
             cookie.path("/");
         });
         return resolver;

@@ -4,10 +4,10 @@
 
 ```
 ┌──────────────┐      ┌──────────────────────────┐      ┌──────────────────┐
-│  Frontend    │      │  BFF (порт 9090)          │      │  Backend API     │
-│  (SPA)       │ ───> │  Spring Cloud Gateway     │ ───> │  (порт 8080)     │
-│              │      │  + OAuth2 Client          │      │  Resource Server │
-└──────────────┘      │  (сессионные cookie)      │      │  (Stateless JWT) │
+│  Frontend    │      │  BFF (порт 9090)         │      │  Backend API     │
+│  (SPA)       │ ───> │  Spring Cloud Gateway    │ ───> │  (порт 8080)     │
+│              │      │  + OAuth2 Client         │      │  Resource Server │
+└──────────────┘      │  (сессионные cookie)     │      │  (Stateless JWT) │
                       └──────────────────────────┘      └──────────────────┘
                                │                                  │
                                └─────────── Keycloak ─────────────┘
@@ -35,7 +35,7 @@ docker-compose up -d
 ## 4. Запуск Backend API (service)
 
 ```bash
-# Из корня проекта (PSproject_pt1)
+# Из корня проекта (ps_core)
 ./mvnw clean package -pl service -am -DskipTests
 ./mvnw spring-boot:run -pl service
 ```
@@ -45,7 +45,7 @@ Backend API будет доступен на `http://localhost:8080`.
 ## 5. Запуск BFF
 
 ```bash
-# Из корня проекта (PSproject_pt1)
+# Из корня проекта (ps_core)
 cd bff
 ../mvnw clean package -DskipTests
 ../mvnw spring-boot:run -pl .

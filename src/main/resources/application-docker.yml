@@ -1,0 +1,67 @@
+app:
+  front-url: ${FRONT_URL:http://localhost:5173}
+  keycloak-logout-url: ${KEYCLOAK_LOGOUT_URL:http://localhost:8081/realms/psproject/protocol/openid-connect/logout}
+  session-cookie-secure: ${SESSION_COOKIE_SECURE:false}
+  session-cookie-same-site: ${SESSION_COOKIE_SAME_SITE:Lax}
+
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: transfer-websocket
+          uri: ${TRANSFER_SERVICE_WS_URL:ws://ps-transfer:8082}
+          predicates:
+            - Path=/ws/transfers/**
+          filters:
+            - TokenRelay
+        - id: notification-websocket
+          uri: ${NOTIFICATION_SERVICE_WS_URL:ws://notification-service:8083}
+          predicates:
+            - Path=/ws/notifications
+          filters:
+            - TokenRelay
+        - id: notification-api
+          uri: ${NOTIFICATION_SERVICE_URL:http://notification-service:8083}
+          predicates:
+            - Path=/api/v1/notifications/**
+          filters:
+            - TokenRelay
+        - id: transfer-api
+          uri: ${TRANSFER_SERVICE_URL:http://ps-transfer:8082}
+          predicates:
+            - Path=/api/v1/transfers/**
+          filters:
+            - TokenRelay
+        - id: account-transfer-api
+          uri: ${TRANSFER_SERVICE_URL:http://ps-transfer:8082}
+          predicates:
+            - Path=/api/v1/account-transfers,/api/v1/account-transfers/**
+          filters:
+            - TokenRelay
+        - id: cashback-api
+          uri: ${CASHBACK_SERVICE_URL:http://ps_cashback:8084}
+          predicates:
+            - Path=/api/v1/cashback/**
+          filters:
+            - TokenRelay
+        - id: backend-api
+          uri: ${CORE_SERVICE_URL:http://ps_core:8080}
+          predicates:
+            - Path=/api/v1/**
+          filters:
+            - TokenRelay
+
+  security:
+    oauth2:
+      client:
+        provider:
+          keycloak:
+            authorization-uri: ${KEYCLOAK_AUTHORIZATION_URI:http://localhost:8081/realms/psproject/protocol/openid-connect/auth}
+            token-uri: ${KEYCLOAK_TOKEN_URI:http://keycloak:8080/realms/psproject/protocol/openid-connect/token}
+            user-info-uri: ${KEYCLOAK_USER_INFO_URI:http://keycloak:8080/realms/psproject/protocol/openid-connect/userinfo}
+            jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://keycloak:8080/realms/psproject/protocol/openid-connect/certs}
+
+management:
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://alloy:4318/v1/traces}

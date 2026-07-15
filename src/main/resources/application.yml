@@ -1,6 +1,12 @@
 server:
-  port: 9091
+  port: ${SERVER_PORT:9091}
   forward-headers-strategy: framework
+
+app:
+  front-url: ${FRONT_URL:http://localhost:5173}
+  keycloak-logout-url: ${KEYCLOAK_LOGOUT_URL:http://localhost:8081/realms/psproject/protocol/openid-connect/logout}
+  session-cookie-secure: ${SESSION_COOKIE_SECURE:true}
+  session-cookie-same-site: ${SESSION_COOKIE_SAME_SITE:None}
 
 spring:
   application:
@@ -11,20 +17,44 @@ spring:
       default-filters:
         - TokenRelay
       routes:
+        - id: transfer-websocket
+          uri: ${TRANSFER_SERVICE_WS_URL:ws://localhost:8082}
+          predicates:
+            - Path=/ws/transfers/**
+          filters:
+            - TokenRelay
+        - id: notification-websocket
+          uri: ${NOTIFICATION_SERVICE_WS_URL:ws://localhost:8083}
+          predicates:
+            - Path=/ws/notifications
+          filters:
+            - TokenRelay
+        - id: notification-api
+          uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/notifications/**
+          filters:
+            - TokenRelay
         - id: transfer-api
-          uri: http://localhost:8082
+          uri: ${TRANSFER_SERVICE_URL:http://localhost:8082}
           predicates:
             - Path=/api/v1/transfers/**
           filters:
             - TokenRelay
         - id: account-transfer-api
-          uri: http://localhost:8082
+          uri: ${TRANSFER_SERVICE_URL:http://localhost:8082}
           predicates:
             - Path=/api/v1/account-transfers,/api/v1/account-transfers/**
           filters:
             - TokenRelay
+        - id: cashback-api
+          uri: ${CASHBACK_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/v1/cashback/**
+          filters:
+            - TokenRelay
         - id: backend-api
-          uri: http://localhost:8080
+          uri: ${CORE_SERVICE_URL:http://localhost:8080}
           predicates:
             - Path=/api/v1/**
           filters:
@@ -46,14 +76,34 @@ spring:
               - email
         provider:
           keycloak:
-            issuer-uri: http://localhost:8081/realms/psproject
-            authorization-uri: http://localhost:8081/realms/psproject/protocol/openid-connect/auth
-            token-uri: http://localhost:8081/realms/psproject/protocol/openid-connect/token
-            user-info-uri: http://localhost:8081/realms/psproject/protocol/openid-connect/userinfo
-            jwk-set-uri: http://localhost:8081/realms/psproject/protocol/openid-connect/certs
+            authorization-uri: ${KEYCLOAK_AUTHORIZATION_URI:http://localhost:8081/realms/psproject/protocol/openid-connect/auth}
+            token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8081/realms/psproject/protocol/openid-connect/token}
+            user-info-uri: ${KEYCLOAK_USER_INFO_URI:http://localhost:8081/realms/psproject/protocol/openid-connect/userinfo}
+            jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/psproject/protocol/openid-connect/certs}
             user-name-attribute: preferred_username
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    prometheus:
+      enabled: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+
 logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
   level:
     org.springframework.security: DEBUG
     org.springframework.web.server.adapter.HttpWebHandlerAdapter: TRACE
