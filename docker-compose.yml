@@ -13,8 +13,8 @@ services:
       NOTIFICATION_SERVICE_WS_URL: ws://notification-service:8083
       TRANSFER_SERVICE_URL: http://ps-transfer:8082
       TRANSFER_SERVICE_WS_URL: ws://ps-transfer:8082
-      CASHBACK_SERVICE_URL: http://ps_cashback:8084
-      CORE_SERVICE_URL: http://ps_core:8080
+      CASHBACK_SERVICE_URL: http://ps-cashback:8084
+      CORE_SERVICE_URL: http://ps-core:8080
       FRONT_URL: ${PUBLIC_SCHEME:-http}://${PUBLIC_HOST:-localhost}:5173
       KEYCLOAK_AUTHORIZATION_URI: ${PUBLIC_SCHEME:-http}://${PUBLIC_HOST:-localhost}:8081/realms/psproject/protocol/openid-connect/auth
       KEYCLOAK_LOGOUT_URL: ${PUBLIC_SCHEME:-http}://${PUBLIC_HOST:-localhost}:8081/realms/psproject/protocol/openid-connect/logout

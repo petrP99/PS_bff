@@ -39,13 +39,13 @@ spring:
           filters:
             - TokenRelay
         - id: cashback-api
-          uri: ${CASHBACK_SERVICE_URL:http://ps_cashback:8084}
+          uri: ${CASHBACK_SERVICE_URL:http://ps-cashback:8084}
           predicates:
             - Path=/api/v1/cashback/**
           filters:
             - TokenRelay
         - id: backend-api
-          uri: ${CORE_SERVICE_URL:http://ps_core:8080}
+          uri: ${CORE_SERVICE_URL:http://ps-core:8080}
           predicates:
             - Path=/api/v1/**
           filters:
